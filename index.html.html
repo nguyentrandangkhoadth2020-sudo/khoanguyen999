@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trắc Nghiệm Hóa Học — Chuyên Đề 10.1A: Polymer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      font-family: 'Times New Roman', Times, serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: #f4f6f9;
+      color: #111827;
+      overflow-x: hidden;
+    }
+
+    sub, sup {
+      font-size: 74%;
+      line-height: 0;
+      position: relative;
+      vertical-align: baseline;
+    }
+    sup { top: -0.42em; }
+    sub { bottom: -0.22em; }
+
+    /* Smooth Card & Option Transitions */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulseCorrect {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.015); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes shakeWrong {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      55% { transform: translateX(4px); }
+      80% { transform: translateX(-2px); }
+    }
+
+    .q-card {
+      animation: fadeIn 0.25s ease-out both;
+    }
+
+    .opt-btn {
+      transition: background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease, transform 0.14s ease;
+    }
+    .opt-btn:not(:disabled):active {
+      transform: scale(0.985);
+    }
+
+    .anim-correct {
+      animation: pulseCorrect 0.3s ease-out;
+    }
+    .anim-wrong {
+      animation: shakeWrong 0.32s ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Compact Sticky Header (Mobile-First) -->
+  <header class="sticky top-0 z-20 bg-white/95 backdrop-blur-xs border-b border-slate-200 shadow-2xs">
+    <div class="max-w-xl mx-auto px-3.5 py-2.5 space-y-2">
+
+      <!-- Top Row: Title + Compact Progress Stats -->
+      <div class="flex items-center justify-between gap-2">
+        <h1 class="text-lg font-bold text-slate-900 leading-tight truncate">
+          Chuyên đề 10.1A: Polymer
+        </h1>
+        <div class="flex items-center gap-2 shrink-0 text-[15px] font-bold">
+          <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700" title="Số câu đã làm">
+            Đã làm: <span id="stat-done">0/44</span>
+          </span>
+          <span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200" title="Số câu đúng">
+            Đúng: <span id="stat-correct">0</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Thin Progress Bar -->
+      <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden flex">
+        <div id="bar-correct" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+        <div id="bar-wrong" class="h-full bg-rose-400 transition-all duration-300" style="width: 0%"></div>
+      </div>
+
+      <!-- Compact Range Selector & Reset Row -->
+      <div class="flex items-center justify-between gap-1.5 pt-0.5 text-[15px]">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <label for="range-from" class="text-slate-600">Từ</label>
+          <select id="range-from" class="h-9 px-2 rounded-lg border border-slate-300 bg-white font-bold text-slate-800 focus:outline-none focus:border-blue-600"></select>
+          <label for="range-to" class="text-slate-600">đến</label>
+          <select id="range-to" class="h-9 px-2 rounded-lg border border-slate-300 bg-white font-bold text-slate-800 focus:outline-none focus:border-blue-600"></select>
+          <button id="btn-apply" type="button" class="h-9 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold transition cursor-pointer">
+            Lọc
+          </button>
+        </div>
+
+        <button id="btn-reset" type="button" class="h-9 px-3 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 font-bold active:scale-95 transition shrink-0 cursor-pointer">
+          Làm lại
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Single-Column Scrollable Question List -->
+  <main class="flex-1 w-full max-w-xl mx-auto px-3.5 py-4 space-y-3.5">
+    <div id="questions-container" class="space-y-3.5"></div>
+  </main>
+
+  <script>
+    // Pure in-memory dataset (44 questions, skipping Q10-Q15 diagram questions)
+    // No localStorage or sessionStorage used — reloading resets everything cleanly.
+    const QUESTIONS = [
+      {
+        num: 1,
+        q: "Polymer nào sau đây được sử dụng làm chất dẻo?",
+        opts: { A: "Nylon-6.", B: "Nylon-6,6.", C: "Amylose.", D: "Polyethylene." },
+        ans: "D"
+      },
+      {
+        num: 2,
+        q: "Phân tử polymer nào sau đây chỉ chứa 3 nguyên tố C, H, N trong phân tử?",
+        opts: { A: "Polyethylene.", B: "Poly (vinyl acetate).", C: "Poly(urea-formaldehyde).", D: "Polyacrylonitrile." },
+        ans: "D"
+      },
+      {
+        num: 3,
+        q: "Polymer nào sau đây được điều chế bằng phương pháp trùng ngưng?",
+        opts: { A: "Polyethylene terephthalate.", B: "Polypropylene.", C: "Polybutadiene.", D: "Poly (methyl methacrylate)." },
+        ans: "A"
+      },
+      {
+        num: 4,
+        q: "Trong các phản ứng giữa các cặp chất dưới đây, phản ứng nào làm giảm mạch polymer?",
+        opts: { A: "Poly(vinyl chloride) + Cl<sub>2</sub>.", B: "Cao su thiên nhiên + HCl.", C: "Amylose + H<sub>2</sub>O.", D: "Poly (vinyl acetate) + OH<sup>-</sup>." },
+        ans: "C"
+      },
+      {
+        num: 5,
+        q: "Dãy polymer đều được điều chế từ phản ứng trùng ngưng là",
+        opts: {
+          A: "Teflon, polyethylene, PVC.",
+          B: "Cao su buna, Nylon-7, tơ acetate.",
+          C: "Nylon-6, poly vinyl alcohol, thủy tinh Plexiglas.",
+          D: "Nhựa PPF, nylon -7, tơ lapsan."
+        },
+        ans: "D"
+      },
+      {
+        num: 6,
+        q: "Polymer X là chất rắn trong suốt, có khả năng cho ánh sáng truyền qua tốt nên được dùng để chế tạo thủy tinh hữu cơ plexiglas. Tên gọi của X là",
+        opts: { A: "polyethylene.", B: "poly(methyl methacrylate).", C: "polyacrylonitrile.", D: "poly(vinyl chloride)." },
+        ans: "B"
+      },
+      {
+        num: 7,
+        q: "Polymer được điều chế bằng phản ứng trùng ngưng là",
+        opts: { A: "nylon - 6,6.", B: "polypropylene.", C: "poly (methyl methacrylate).", D: "polyacrylonitrile." },
+        ans: "A"
+      },
+      {
+        num: 8,
+        q: "Monome được dùng để điều chế polystyrene (PS) là",
+        opts: { A: "C<sub>6</sub>H<sub>5</sub>CH=CH<sub>2</sub>.", B: "CH<sub>2</sub>=CH-CH=CH<sub>2</sub>.", C: "CH<sub>2</sub>=CH<sub>2</sub>.", D: "CH<sub>2</sub>=CH-CH<sub>3</sub>." },
+        ans: "A"
+      },
+      {
+        num: 9,
+        q: "Quá trình kết hợp nhiều phân tử (monome) thành phân tử lớn (polymer) đồng thời giải phóng những phân tử nhỏ khác (thí dụ H<sub>2</sub>O) được gọi phản ứng",
+        opts: { A: "trùng hợp.", B: "xà phòng hóa.", C: "trùng ngưng.", D: "thủy phân." },
+        ans: "C"
+      },
+      {
+        num: 16,
+        q: "Nhựa PP (Polypropylene) được tổng hợp từ",
+        opts: { A: "CH<sub>2</sub>=CH<sub>2</sub>.", B: "CH<sub>2</sub>=CH-CN.", C: "CH<sub>3</sub>-CH=CH<sub>2</sub>.", D: "C<sub>6</sub>H<sub>5</sub>OH và HCHO." },
+        ans: "C"
+      },
+      {
+        num: 17,
+        q: "Tơ nylon-6,6 là sản phẩm trùng ngưng của",
+        opts: {
+          A: "adipic acid và ethylene glycol.",
+          B: "adipic acid và hexamethylendiamine.",
+          C: "ethylene glycol và hexamethylendiamine.",
+          D: "adipic acid và glycerol."
+        },
+        ans: "B"
+      },
+      {
+        num: 18,
+        q: "Dãy gồm các chất được dùng để tổng hợp cao su buna-S là",
+        opts: {
+          A: "CH<sub>2</sub>=C(CH<sub>3</sub>)-CH=CH<sub>2</sub>, C<sub>6</sub>H<sub>5</sub>-CH=CH<sub>2</sub>.",
+          B: "CH<sub>2</sub>=C(CH<sub>3</sub>)-CH=CH<sub>2</sub>, C<sub>6</sub>H<sub>5</sub>-CH=CH<sub>2</sub>.",
+          C: "CH<sub>2</sub>=CH-CH=CH<sub>2</sub>, S.",
+          D: "CH<sub>2</sub>=CH-CH=CH<sub>2</sub>, C<sub>6</sub>H<sub>5</sub>-CH=CH<sub>2</sub>."
+        },
+        ans: "D"
+      },
+      {
+        num: 19,
+        q: "Trong 7 loại tơ sau: tơ nylon-6,6, tơ tằm, tơ acetate, tơ capron, sợi bông, tơ enang (nylon-7), tơ visco. Số tơ thuộc loại tơ tổng hợp là",
+        opts: { A: "3.", B: "2.", C: "4.", D: "5." },
+        ans: "A"
+      },
+      {
+        num: 20,
+        q: "Cho các polymer: polyethylene, tơ nitron, tơ capron, nylon-6,6, tinh bột, protein, cao su isoprene và cao su buna-N. Số polymer có chứa nitrogen trong phân tử là",
+        opts: { A: "5.", B: "6.", C: "7.", D: "4." },
+        ans: "A"
+      },
+      {
+        num: 21,
+        q: "Polymer nào sau đây dễ bị thuỷ phân trong môi trường kiềm?",
+        opts: { A: "(CH<sub>2</sub>-CH=CH-CH<sub>2</sub>)<sub>n</sub>.", B: "(CH<sub>2</sub>-CH<sub>2</sub>-O)<sub>n</sub>.", C: "(CH<sub>2</sub>-CH<sub>2</sub>)<sub>n</sub>.", D: "(HN-CH<sub>2</sub>-CO)<sub>n</sub>." },
+        ans: "D"
+      },
+      {
+        num: 22,
+        q: "Chất có thể trùng hợp tạo ra polymer là",
+        opts: { A: "CH<sub>3</sub>OH.", B: "CH<sub>3</sub>COOH.", C: "HCOOCH<sub>3</sub>.", D: "CH<sub>2</sub>=CH-COOH." },
+        ans: "D"
+      },
+      {
+        num: 23,
+        q: "Khi đốt cháy polymer X chỉ thu được khí CO<sub>2</sub> và hơi nước với tỉ lệ số mol tương ứng là 1:1. X là polymer nào dưới đây ?",
+        opts: { A: "Polyvinyl chloride (PVC).", B: "Polypropylene (PP).", C: "Tinh bột.", D: "Polystyrene (PS)." },
+        ans: "B"
+      },
+      {
+        num: 24,
+        q: "Polymer nào sau đây là polymer thiên nhiên ?",
+        opts: { A: "Amylose.", B: "Nylon-6,6.", C: "Cao su isoprene.", D: "Cao su buna." },
+        ans: "A"
+      },
+      {
+        num: 25,
+        q: "Cho các loại tơ: tơ acetate, tơ nitron, tơ visco, tơ nylon-6, tơ nylon-6,6. Số tơ thuộc loại tơ tổng hợp là",
+        opts: { A: "2.", B: "3.", C: "4.", D: "5." },
+        ans: "B"
+      },
+      {
+        num: 26,
+        q: "Trùng hợp chất nào sau đây thu được poly (vinyl chloride)?",
+        opts: { A: "CH<sub>2</sub>=CHCl.", B: "Cl<sub>2</sub>C=CCl<sub>2</sub>.", C: "ClCH=CHCl.", D: "CH<sub>2</sub>=CH-CH<sub>2</sub>Cl." },
+        ans: "A"
+      },
+      {
+        num: 27,
+        q: "Trong số các loại tơ sau: tơ tằm, tơ visco, tơ nylon-6,6, tơ acetate, tơ capron, tơ enang. Những tơ nào thuộc loại tơ nhân tạo?",
+        opts: {
+          A: "Tơ tằm và tơ enang.",
+          B: "Tơ visco và tơ acetate.",
+          C: "Tơ nylon-6,6 và tơ capron.",
+          D: "Tơ visco và tơ nylon-6,6."
+        },
+        ans: "B"
+      },
+      {
+        num: 28,
+        q: "Polymer nào sau đây được điều chế bằng phương pháp trùng ngưng?",
+        opts: { A: "Polyethylene teraphthalate.", B: "Polypropylene.", C: "Polybutadiene.", D: "Poly (methyl methacrylate)." },
+        ans: "A"
+      },
+      {
+        num: 29,
+        q: "Trong các phản ứng giữa các cặp chất dưới đây, phản ứng nào làm giảm mạch polymer?",
+        opts: {
+          A: "Poly (vinyl chloride) + Cl<sub>2</sub>.",
+          B: "Cao su thiên nhiên + HCl.",
+          C: "Amylose + H<sub>2</sub>O (H<sup>+</sup>, t<sup>o</sup>).",
+          D: "Poly (vinyl acetate) + OH<sup>-</sup>."
+        },
+        ans: "C"
+      },
+      {
+        num: 30,
+        q: "Số nguyên tử hydrogen có trong một mắt xích của nylon-6,6 là",
+        opts: { A: "20.", B: "21.", C: "22.", D: "23." },
+        ans: "C"
+      },
+      {
+        num: 31,
+        q: "Tơ được sản xuất từ cellulose là",
+        opts: { A: "tơ tằm.", B: "tơ capron.", C: "tơ nylon-6,6.", D: "tơ visco." },
+        ans: "B"
+      },
+      {
+        num: 32,
+        q: "Tơ nào sau đây thuộc loại tơ bán tổng hợp (tơ nhân tạo)?",
+        opts: { A: "Bông.", B: "Tơ visco.", C: "Tơ tằm.", D: "Tơ nylon-6,6." },
+        ans: "B"
+      },
+      {
+        num: 33,
+        q: "Polymer X là chất rắn trong suốt có khả năng cho ánh sáng truyền qua tốt nên được dùng chế tạo thuỷ tinh hữu cơ plexiglas. Tên gọi của X là",
+        opts: { A: "polyethylene.", B: "polyacrylonitrile.", C: "poly methyl methacrylate.", D: "poly (vinyl chloride)." },
+        ans: "C"
+      },
+      {
+        num: 34,
+        q: "Polymer nào sau đây là tơ được điều chế bằng phản ứng trùng hợp?",
+        opts: { A: "Polyethylene teraphthalate.", B: "Polyacrylonitrile.", C: "Polycaproamide.", D: "Poly(butadiene-styrene)." },
+        ans: "B"
+      },
+      {
+        num: 35,
+        q: "Cho các polymer: PE, PVC, polybutadiene, polyisoprene, amylose, amylopectin, cellulose, cao su lưu hoá. Dãy gồm tất cả các polymer có cấu trúc mạch không phân nhánh là",
+        opts: {
+          A: "PE, PVC, polybutadiene, polyisoprene, cellulose.",
+          B: "PE, polybutadiene, polyisoprene, amylose, cellulose, cao su lưu hoá.",
+          C: "PE, PVC, polybutadiene, polyisoprene, amylose, cellulose, amylopectin.",
+          D: "PVC, polybutadiene, polyisoprene, amylose, amylopectin, cellulose."
+        },
+        ans: "A"
+      },
+      {
+        num: 36,
+        q: "Để giảm thiểu nguy hiểm cho người điều khiển phương tiện và người tham gia giao thông, các loại kính chắn gió của ôtô thường được làm bằng thủy tinh hữu cơ. Polymer nào sau đây là thành phần chính của thủy tinh hữu cơ ?",
+        opts: { A: "Poly(vinyl chloride).", B: "Polybutadiene.", C: "Polyethylene.", D: "Poly methyl methacrylate." },
+        ans: "D"
+      },
+      {
+        num: 37,
+        q: "Tơ nào sau đây được điều chế bằng phản ứng trùng hợp?",
+        opts: { A: "Polyacrylonitrile.", B: "Nylon -6,6.", C: "Polyethylene.", D: "PVC." },
+        ans: "A"
+      },
+      {
+        num: 38,
+        q: "Đồng trùng hợp butadiene với styrene được polymer X. Đốt cháy hoàn toàn lượng polymer X thu được CO<sub>2</sub> và H<sub>2</sub>O có tỉ lệ mol tương ứng là 16:9. Tỉ lệ giữa số mắt xích butadiene và styrene trong polymer X là:",
+        opts: { A: "1:1.", B: "1:2.", C: "3:1.", D: "2:3." },
+        ans: "D"
+      },
+      {
+        num: 39,
+        q: "Vật liệu nào dưới đây thuộc chất dẻo?",
+        opts: { A: "Polycaproamide.", B: "Polybutadiene.", C: "Poly vinyl cyanide.", D: "Poly vinyl chloride." },
+        ans: "D"
+      },
+      {
+        num: 40,
+        q: "Tơ nylon-6,6 có tính dai, bền, mềm mại, óng mượt được dùng để dệt vải may mặc, thuộc loại",
+        opts: { A: "tơ polyamide.", B: "tơ polyester.", C: "tơ acetate.", D: "tơ visco." },
+        ans: "A"
+      },
+      {
+        num: 41,
+        q: "Cho sơ đồ sau: ethylene + H<sub>2</sub>O/xt → X (xt, t<sup>o</sup>) → Y (xt Na, t<sup>o</sup>) → polymer M. Vậy M là",
+        opts: { A: "polyethylene.", B: "polybutadiene.", C: "poly vinylchloride.", D: "Polyisoprene." },
+        ans: "B"
+      },
+      {
+        num: 42,
+        q: "Trong số các loại tơ sau: (1) tơ tằm; (2) tơ visco; (3) tơ nylon-6,6; (4) tơ cellulose acetate; (5) tơ capron; (6) tơ enang. Số tơ nhân tạo là",
+        opts: { A: "4.", B: "3.", C: "2.", D: "5." },
+        ans: "C"
+      },
+      {
+        num: 43,
+        q: "Hợp chất hữu cơ X có CTPT là C<sub>9</sub>H<sub>16</sub>O<sub>4</sub>. Khi thủy phân trong môi trường kiềm thu được một muối mà từ muối này điều chế trực tiếp được acid dùng để sản xuất tơ nylon - 6,6. Số công thức cấu tạo của X thỏa mãn là",
+        opts: { A: "3.", B: "4.", C: "2.", D: "1." },
+        ans: "A"
+      },
+      {
+        num: 44,
+        q: "Tơ lapsan thuộc loại tơ",
+        opts: { A: "polyamide.", B: "vinylic.", C: "polyester.", D: "polyalcohol." },
+        ans: "C"
+      },
+      {
+        num: 45,
+        q: "Nhận định nào sau đây là đúng?",
+        opts: {
+          A: "Đun nóng cao su với lưu huỳnh thu được cao su buna.",
+          B: "Đun nóng phenol với formic aldehyde thu được tơ PPF.",
+          C: "Tơ teflon là polyamide.",
+          D: "Tơ nhân tạo visco được điều chế từ cellulose."
+        },
+        ans: "D"
+      },
+      {
+        num: 46,
+        q: "Polymer có cấu trúc mạng không gian (mạng lưới) là",
+        opts: { A: "PE.", B: "amylopectin.", C: "PVC.", D: "nhựa PPF." },
+        ans: "D"
+      },
+      {
+        num: 47,
+        q: "Tơ nào sau đây thuộc loại tơ nhân tạo (tơ bán tổng hợp)?",
+        opts: { A: "Tơ tằm.", B: "Tơ nylon-6,6.", C: "Bông.", D: "Tơ visco." },
+        ans: "D"
+      },
+      {
+        num: 48,
+        q: `Có các phát biểu sau:<br>
+          <span class="block mt-1.5 space-y-1 text-[16px] text-slate-700">
+            <span class="block">(1) Thủy tinh hữu cơ có cấu trúc mạch polymer phân nhánh.</span>
+            <span class="block">(2) Sục C<sub>2</sub>H<sub>4</sub> vào dung dịch KMnO<sub>4</sub> có xuất hiện kết tủa.</span>
+            <span class="block">(3) Muối phenylammonium chloride tan tốt trong nước.</span>
+            <span class="block">(4) Dung dịch glucose bị khử bởi AgNO<sub>3</sub> trong môi trường NH<sub>3</sub> tạo ra Ag.</span>
+          </span>
+          <span class="block mt-1.5">Số phát biểu đúng là:</span>`,
+        opts: { A: "2.", B: "1.", C: "3.", D: "4." },
+        ans: "A"
+      },
+      {
+        num: 49,
+        q: `Cho các câu sau:<br>
+          <span class="block mt-1.5 space-y-1 text-[16px] text-slate-700">
+            <span class="block">(1) PVC là chất vô định hình.</span>
+            <span class="block">(2) Keo hồ tinh bột được tạo ra bằng cách hòa tan tinh bột trong nước.</span>
+            <span class="block">(3) Poly (methyl methacrylate) có đặc tính trong suốt, cho ánh sáng truyền qua.</span>
+            <span class="block">(4) Tơ lapsan được tạo ra do phương pháp trùng hợp.</span>
+            <span class="block">(5) Vật liệu composite có độ bền, độ chịu nhiệt tốt hơn polymer thành phần.</span>
+            <span class="block">(6) Cao su thiên nhiên không dẫn điện, có thể tan trong xăng, benzene và có tính dẻo.</span>
+            <span class="block">(7) Tơ nitron bền và giữ nhiệt tốt nên thường được dùng để dệt vải may áo ấm.</span>
+          </span>
+          <span class="block mt-1.5">Số nhận định không đúng là</span>`,
+        opts: { A: "2.", B: "3.", C: "4.", D: "5." },
+        ans: "B"
+      },
+      {
+        num: 50,
+        q: "Phân tử khối trung bình của cao su tự nhiên là 105000. Số mắt xích gần đúng của loại cao su trên là",
+        opts: { A: "1544.", B: "1454.", C: "1640.", D: "1460." },
+        ans: "A"
+      }
+    ];
+
+    // Ephemeral RAM state (resets 100% on page reload)
+    const state = {
+      answers: {},
+      from: 1,
+      to: 50
+    };
+
+    const elFrom = document.getElementById("range-from");
+    const elTo = document.getElementById("range-to");
+    const elContainer = document.getElementById("questions-container");
+
+    function initDropdowns() {
+      const optionsHTML = QUESTIONS.map(item => `<option value="${item.num}">Câu ${item.num}</option>`).join("");
+      elFrom.innerHTML = optionsHTML;
+      elTo.innerHTML = optionsHTML;
+      elFrom.value = state.from;
+      elTo.value = state.to;
+    }
+
+    function getActiveQuestions() {
+      return QUESTIONS.filter(item => item.num >= state.from && item.num <= state.to);
+    }
+
+    function updateProgress() {
+      const list = getActiveQuestions();
+      const total = list.length;
+      let correct = 0;
+      let wrong = 0;
+
+      list.forEach(item => {
+        const chosen = state.answers[item.num];
+        if (chosen) {
+          if (chosen === item.ans) correct++;
+          else wrong++;
+        }
+      });
+
+      const done = correct + wrong;
+      document.getElementById("stat-done").textContent = `${done}/${total}`;
+      document.getElementById("stat-correct").textContent = correct;
+
+      document.getElementById("bar-correct").style.width = total ? `${(correct / total) * 100}%` : "0%";
+      document.getElementById("bar-wrong").style.width = total ? `${(wrong / total) * 100}%` : "0%";
+    }
+
+    function createOptionHTML(item, key) {
+      const chosen = state.answers[item.num];
+      const locked = Boolean(chosen);
+      const isCorrectOpt = key === item.ans;
+      const isPickedOpt = key === chosen;
+
+      let btnStyle = "border-slate-300 bg-white text-slate-900 hover:border-blue-500 hover:bg-blue-50/40 cursor-pointer";
+      let letterStyle = "bg-slate-100 text-slate-800 border-slate-300";
+
+      if (locked) {
+        if (isCorrectOpt) {
+          btnStyle = "border-emerald-600 bg-emerald-50 text-emerald-950 font-bold cursor-default";
+          letterStyle = "bg-emerald-600 text-white border-emerald-600";
+        } else if (isPickedOpt) {
+          btnStyle = "border-rose-600 bg-rose-50 text-rose-950 font-bold cursor-default";
+          letterStyle = "bg-rose-600 text-white border-rose-600";
+        } else {
+          btnStyle = "border-slate-200 bg-slate-50/70 text-slate-400 cursor-default";
+          letterStyle = "bg-slate-100 text-slate-400 border-slate-200";
+        }
+      }
+
+      return `
+        <button
+          type="button"
+          ${locked ? "disabled" : ""}
+          onclick="selectAnswer(${item.num}, '${key}')"
+          class="opt-btn w-full min-h-[48px] px-3.5 py-2.5 rounded-xl border text-left flex items-center gap-3 ${btnStyle}">
+          <span class="w-7 h-7 rounded-full border shrink-0 flex items-center justify-center text-[15px] font-bold ${letterStyle}">
+            ${key}
+          </span>
+          <span class="text-[17px] leading-snug break-words">${item.opts[key]}</span>
+        </button>
+      `;
+    }
+
+    function renderQuestions() {
+      const list = getActiveQuestions();
+      elContainer.innerHTML = list.map(item => `
+        <article id="card-${item.num}" class="q-card bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+          <div class="text-[18px] leading-relaxed text-slate-900 mb-3.5">
+            <span class="font-bold text-blue-700">Câu ${item.num}:</span> ${item.q}
+          </div>
+          <div id="opts-${item.num}" class="space-y-2.5">
+            ${["A", "B", "C", "D"].map(k => createOptionHTML(item, k)).join("")}
+          </div>
+        </article>
+      `).join("");
+    }
+
+    window.selectAnswer = function(num, key) {
+      if (state.answers[num]) return;
+      const item = QUESTIONS.find(q => q.num === num);
+      if (!item) return;
+
+      state.answers[num] = key;
+      const isCorrect = key === item.ans;
+
+      const optsBox = document.getElementById(`opts-${num}`);
+      if (optsBox) {
+        optsBox.innerHTML = ["A", "B", "C", "D"].map(k => createOptionHTML(item, k)).join("");
+        const idx = ["A", "B", "C", "D"].indexOf(key);
+        const targetBtn = optsBox.querySelectorAll("button")[idx];
+        if (targetBtn) {
+          targetBtn.classList.add(isCorrect ? "anim-correct" : "anim-wrong");
+        }
+      }
+
+      updateProgress();
+    };
+
+    function applyRangeFilter() {
+      let fromVal = parseInt(elFrom.value, 10);
+      let toVal = parseInt(elTo.value, 10);
+      if (fromVal > toVal) {
+        [fromVal, toVal] = [toVal, fromVal];
+        elFrom.value = fromVal;
+        elTo.value = toVal;
+      }
+      state.from = fromVal;
+      state.to = toVal;
+      updateProgress();
+      renderQuestions();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    elFrom.addEventListener("change", applyRangeFilter);
+    elTo.addEventListener("change", applyRangeFilter);
+    document.getElementById("btn-apply").addEventListener("click", applyRangeFilter);
+
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      state.answers = {};
+      updateProgress();
+      renderQuestions();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    // Initialize on load
+    initDropdowns();
+    updateProgress();
+    renderQuestions();
+  </script>
+</body>
+</html>
